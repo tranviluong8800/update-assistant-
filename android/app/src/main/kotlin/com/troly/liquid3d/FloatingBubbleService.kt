@@ -171,7 +171,8 @@ class FloatingBubbleService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        layoutParams = WindowManager.LayoutParams(
+        // Khởi tạo layoutParams
+        val params = WindowManager.LayoutParams(
             sizePx,
             sizePx,
             overlayType,
@@ -181,12 +182,16 @@ class FloatingBubbleService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            // Gán giá trị x, y ban đầu cho cửa sổ
             x = (24 * density).toInt()
             y = (220 * density).toInt()
         }
+        layoutParams = params // Gán vào biến toàn cục của class
 
         bubbleView = LiquidGlassBubbleView(this).apply {
             setListening(isListeningState)
+            
+            // Các biến lưu trạng thái khi kéo thả
             var initialX = 0
             var initialY = 0
             var initialTouchX = 0f
@@ -194,9 +199,12 @@ class FloatingBubbleService : Service() {
             var moved = false
 
             setOnTouchListener { _, event ->
+                // Lấy layoutParams hiện tại
                 val lp = layoutParams ?: return@setOnTouchListener false
+                
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
+                        // Lưu lại vị trí hiện tại của bong bóng và vị trí chạm
                         initialX = lp.x
                         initialY = lp.y
                         initialTouchX = event.rawX
@@ -205,15 +213,21 @@ class FloatingBubbleService : Service() {
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
+                        // Tính độ dời
                         val dx = (event.rawX - initialTouchX).toInt()
                         val dy = (event.rawY - initialTouchY).toInt()
+                        
+                        // Nếu kéo quá 10px thì coi như là hành động kéo (không phải click)
                         if (kotlin.math.abs(dx) > 10 || kotlin.math.abs(dy) > 10) moved = true
+                        
+                        // Cập nhật vị trí mới
                         lp.x = initialX + dx
                         lp.y = initialY + dy
                         windowManager?.updateViewLayout(this, lp)
                         true
                     }
                     MotionEvent.ACTION_UP -> {
+                        // Nếu không phải là hành động kéo (chỉ là click)
                         if (!moved) {
                             val launch = Intent(this@FloatingBubbleService, MainActivity::class.java).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
