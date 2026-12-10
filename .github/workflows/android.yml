@@ -1,0 +1,73 @@
+name: Build Android APK (TroLy Liquid 3D)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Debug & Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Verify Gradle 9.6.0, ProGuard optimize & Android resources
+        run: |
+          grep -q "gradle-9.6.0-bin.zip" android/gradle/wrapper/gradle-wrapper.properties
+          ! grep -qE "gradle-8\.7|gradle-9\.8\.2" android/gradle/wrapper/gradle-wrapper.properties
+          find android node_modules/@capacitor* node_modules/@capacitor-community -type f \( -name "*.gradle" -o -name "*.gradle.kts" \) 2>/dev/null | xargs -r sed -i "s/getDefaultProguardFile('proguard-android.txt')/getDefaultProguardFile('proguard-android-optimize.txt')/g"
+          find android node_modules/@capacitor* node_modules/@capacitor-community -type f \( -name "*.gradle" -o -name "*.gradle.kts" \) 2>/dev/null | xargs -r sed -i 's/getDefaultProguardFile("proguard-android.txt")/getDefaultProguardFile("proguard-android-optimize.txt")/g'
+          if grep -rn "proguard-android\.txt" android/; then
+            echo "Found forbidden proguard-android.txt in android/"
+            exit 1
+          fi
+          grep -q "android.permission.RECORD_AUDIO" android/app/src/main/AndroidManifest.xml
+          grep -q "AssistantForegroundService" android/app/src/main/AndroidManifest.xml
+          test -f android/app/src/main/res/values/colors.xml
+          test -f android/app/src/main/assets/public/index.html
+
+      - name: Build Debug & Release Unsigned APKs
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug assembleRelease --no-daemon
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TroLyLiquid3D-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      - name: Upload Release Unsigned APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TroLyLiquid3D-Release-Unsigned-APK
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 30
