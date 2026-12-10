@@ -194,7 +194,8 @@ class FloatingBubbleService : Service() {
             var moved = false
 
             setOnTouchListener { _, event ->
-                val lp = layoutParams ?: return@setOnTouchListener false
+                // SỬA LỖI TẠI ĐÂY: Trỏ rõ layoutParams của class FloatingBubbleService
+                val lp = this@FloatingBubbleService.layoutParams ?: return@setOnTouchListener false
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> {
                         initialX = lp.x
